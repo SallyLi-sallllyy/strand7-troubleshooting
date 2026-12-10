@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Interactive Strand7 analysis troubleshooting guide and investigation record.">
+<title>Strand7 Troubleshooting Guide</title>
+<style>
+:root{--ink:#172536;--muted:#607080;--line:#d9e1e8;--paper:#f4f7fa;--blue:#155eef;--blue2:#eaf1ff;--green:#16794b;--amber:#946200;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,Segoe UI,Arial,sans-serif}
+header{background:#14283f;color:#fff;padding:28px max(22px,calc((100% - 1160px)/2))}
+header .eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:#a9c5e8;font-weight:700}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:7px 0 8px}header p{margin:0;color:#d6e2ef;max-width:760px}
+main{max-width:1160px;margin:24px auto;padding:0 18px 48px}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+.panel,.content-card{background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:0 3px 12px #14283f0a}
+.panel{padding:18px;position:sticky;top:16px}.content-card{padding:22px;margin-bottom:16px}
+h2{font-size:19px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}
+label{display:block;font-weight:650;font-size:13px;margin:14px 0 6px}
+select,input,textarea{width:100%;border:1px solid #c8d2dc;border-radius:8px;padding:11px 12px;background:#fff;color:var(--ink);font:inherit}
+select:focus,input:focus,textarea:focus{outline:3px solid #d8e5ff;border-color:var(--blue)}
+.small{font-size:12px;color:var(--muted)}.issue-list{display:grid;gap:7px;margin-top:12px}
+.issue-btn{border:1px solid var(--line);background:#fff;text-align:left;border-radius:8px;padding:10px 11px;cursor:pointer;color:var(--ink);font:inherit}
+.issue-btn:hover{border-color:#91b4f7;background:#f7faff}.issue-btn.active{border-color:var(--blue);background:var(--blue2);color:#1749a5;font-weight:700}
+.progress{height:7px;background:#e9eef3;border-radius:20px;overflow:hidden;margin:10px 0 5px}.progress>div{height:100%;background:var(--blue);width:0;transition:width .2s}
+.question{padding:15px 0;border-bottom:1px solid #edf1f5}.question:last-child{border:0}
+.question p{font-weight:650;margin:0 0 8px}.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choice{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer}
+.choice input{width:auto;margin:0;accent-color:var(--blue)}
+.guidance{background:#f3f7fc;border-left:3px solid var(--blue);padding:13px 15px;border-radius:7px;margin:12px 0}
+.guidance strong{display:block;margin-bottom:4px}.tag{display:inline-block;border-radius:20px;padding:3px 8px;background:#edf2f7;color:#435466;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+button.action{border:0;border-radius:8px;padding:10px 14px;background:var(--blue);color:#fff;font-weight:650;cursor:pointer}
+button.secondary{background:#edf2f7;color:#26394c}button.action:hover{filter:brightness(.95)}
+textarea{min-height:90px;resize:vertical}.record-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.record-grid .full{grid-column:1/-1}
+.notice{font-size:13px;color:var(--muted);background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px}
+ul.steps{padding-left:20px;margin:8px 0}ul.steps li{margin:5px 0}
+.hidden{display:none!important}footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.panel{position:static}.record-grid{grid-template-columns:1fr}.record-grid .full{grid-column:auto}}
+@media print{body{background:#fff}.panel,.actions,footer{display:none!important}.layout{display:block}.content-card{box-shadow:none;break-inside:avoid}header{background:#fff;color:#000;padding:10px 0}header p,.eyebrow{color:#333!important}main{margin:0;padding:0}}
+</style>
+</head>
+<body>
+<header>
+ <div class="eyebrow">Engineering analysis · Diagnostic workflow</div>
+ <h1>Strand7 Troubleshooting Guide</h1>
+ <p>Select the symptom, work through the relevant checks, and record what you find. The guide is intended to support a systematic investigation—not replace engineering judgement or verification of the model.</p>
+</header>
+<main>
+<div class="layout">
+ <aside class="panel">
+  <h2>1. Select the issue</h2>
+  <label for="issueSelect">Main symptom</label>
+  <select id="issueSelect">
+   <option value="nonconvergence">Analysis fails to converge</option>
+   <option value="singularity">Singularity / zero pivot / unstable model</option>
+   <option value="termination">Analysis terminates unexpectedly</option>
+   <option value="loadtransfer">Load patch not transferred to beams</option>
+   <option value="results">Unexpected or unrealistic results</option>
+   <option value="warnings">Warnings or error messages</option>
+  </select>
+  <div class="small" style="margin-top:8px">You can also select an issue below.</div>
+  <div class="issue-list" id="issueButtons"></div>
+  <div style="margin-top:18px">
+   <div style="display:flex;justify-content:space-between;gap:8px"><strong style="font-size:13px">Diagnostic progress</strong><span class="small" id="progressText">0 / 0 answered</span></div>
+   <div class="progress"><div id="progressBar"></div></div>
+   <div class="small">Answer the checks that apply. “Not sure” is a valid response.</div>
+  </div>
+ </aside>
+ <section>
+  <div class="content-card">
+   <span class="tag">Step 2 · Diagnose</span>
+   <h2 id="issueTitle" style="margin-top:9px">Analysis fails to converge</h2>
+   <p id="issueIntro" class="small"></p>
+   <div id="questions"></div>
+  </div>
+  <div class="content-card">
+   <span class="tag">Step 3 · Recommended investigation</span>
+   <h2>What to check next</h2>
+   <div id="recommendations"></div>
+   <div class="notice" style="margin-top:14px"><strong>Good practice:</strong> change one variable at a time, rerun the analysis, and record whether the behaviour changes. Keep an untouched copy of the original model.</div>
+  </div>
+  <div class="content-card">
+   <span class="tag">Step 4 · Investigation record</span>
+   <h2>Record this troubleshooting session</h2>
+   <div class="record-grid">
+    <div><label for="modelName">Model / project reference</label><input id="modelName" placeholder="e.g. Canopy – Rev C"></div>
+    <div><label for="analysisType">Analysis type / load case</label><input id="analysisType" placeholder="e.g. Nonlinear static – LC03"></div>
+    <div class="full"><label for="observations">Key observations / exact error message</label><textarea id="observations" placeholder="Paste the relevant solver message or describe what happened..."></textarea></div>
+    <div class="full"><label for="changes">Checks performed and changes made</label><textarea id="changes" placeholder="Record each change and the result of the rerun..."></textarea></div>
+    <div class="full"><label for="nextSteps">Next action / outstanding questions</label><textarea id="nextSteps" placeholder="What will you investigate next?"></textarea></div>
+   </div>
+   <div class="actions">
+    <button class="action" id="copyBtn">Copy investigation record</button>
+    <button class="action secondary" id="printBtn">Print / save as PDF</button>
+    <button class="action secondary" id="resetBtn">Reset answers</button>
+   </div>
+   <p class="small" id="copyStatus" aria-live="polite"></p>
+  </div>
+ </section>
+</div>
+</main>
+<footer>Strand7 Troubleshooting Guide · Working diagnostic aid · Verify all model changes independently.</footer>
+<script>
+const issues = {
+ nonconvergence:{
+  title:"Analysis fails to converge",
+  intro:"Typical in nonlinear static or dynamic analyses when equilibrium cannot be achieved within the solver's iteration and increment controls. First establish whether the difficulty is numerical, caused by model definition, or reflects a genuine instability / limit point.",
+  questions:[
+   ["Which analysis is failing?",["Linear static","Nonlinear static","Buckling","Transient / dynamic","Other / not sure"]],
+   ["At what point does it fail?",["Immediately at the start","At a repeatable load increment","After large displacement / deformation","At a contact or material event","Intermittently / varies between runs"]],
+   ["Does the solver report a specific issue?",["Iteration limit reached","Excessive displacement / rotation","Negative pivot / instability","Contact status changing","No clear message / not sure"]],
+   ["Have you checked the deformed shape at the last converged increment?",["Yes – plausible","Yes – shows local mechanism or distortion","No","Results unavailable"]],
+   ["Does a simpler model or reduced load converge?",["Yes","No","Not tested"]],
+   ["Are nonlinear features present?",["Contact / gap elements","Material plasticity","Large displacement","Tension-only / compression-only behaviour","Several / none / not sure"]]
+  ],
+  rec:[
+   ["Confirm the last converged state","Review solver output and identify the last successful increment. Inspect displacement, reactions, contact status and element behaviour at that point."],
+   ["Check model stability and connectivity","Look for disconnected nodes, unintended releases, insufficient restraints, mechanisms, duplicate or overlapping elements, and poorly connected interfaces."],
+   ["Check load and restraint application","Confirm load direction, magnitude, load stepping, boundary conditions and whether constraints change during the analysis."],
+   ["Inspect nonlinear behaviour","Review material curves, contact/gap definitions, tension-only behaviour and large-displacement effects. Check for abrupt stiffness changes or unrealistic input data."],
+   ["Adjust solution controls only after model checks","Try smaller load increments / more substeps and appropriate iteration controls. A smaller step may help trace the response, but it does not fix a physically unstable model."],
+   ["Distinguish numerical failure from structural limit point","If the response approaches a snap-through, snap-back or collapse mechanism, consider whether the chosen analysis procedure can trace that response."]
+  ]
+ },
+ singularity:{
+  title:"Singularity / zero pivot / unstable model",
+  intro:"A singular stiffness matrix commonly indicates unconstrained rigid-body motion, a mechanism, disconnected components, or an inadequately defined stiffness path. A zero pivot is a diagnostic clue; locate the affected degree of freedom rather than adding arbitrary restraints.",
+  questions:[
+   ["When does the warning occur?",["At model validation / before solving","At the start of the solve","After a load increment","Only in one load case","Not sure"]],
+   ["Does the message identify a node or degree of freedom?",["Yes – node and DOF identified","Node identified, DOF unclear","No location given","Not sure"]],
+   ["Is the model intended to be fully restrained in all rigid-body modes?",["Yes","No – supports / free movement are intentional","Not sure"]],
+   ["Are there releases, hinges, gaps or contact interfaces?",["Yes","No","Not sure"]],
+   ["Could any components be disconnected or connected only at coincident coordinates?",["Yes / suspected","No – connectivity checked","Not checked"]],
+   ["Do beam / plate / solid elements meet at compatible nodes and locations?",["Yes – checked","No / uncertain","Not applicable"]]
+  ],
+  rec:[
+   ["Use the reported node and DOF","Locate the node in the model and identify the affected translation or rotation. Inspect connected elements and restraints at that location."],
+   ["Check rigid-body restraints","Confirm that the support arrangement restrains the intended rigid-body modes without over-constraining the structure."],
+   ["Check connectivity","Check node merging, element incidence, duplicate nodes, gaps, disconnected meshes and beam-to-plate / plate-to-solid interfaces."],
+   ["Review releases and connection stiffness","Check beam end releases, link/spring directions, offsets, contact status and whether a chain of releases creates a mechanism."],
+   ["Check element properties and orientation","Confirm non-zero stiffness properties, valid section/material assignments, local axes and intended bending / torsional stiffness."],
+   ["Avoid arbitrary stabilising restraints","Do not add restraints merely to suppress the warning. Any stabilisation must represent a real physical support or a justified numerical technique."]
+  ]
+ },
+ termination:{
+  title:"Analysis terminates unexpectedly",
+  intro:"Separate solver errors from software / system interruptions and model-specific failures. The solver log and the last completed stage are usually the best starting points.",
+  questions:[
+   ["How does the analysis stop?",["Strand7 displays an error message","Solver closes / crashes","Analysis stops with no clear message","Computer runs out of memory / becomes unresponsive","Not sure"]],
+   ["Is the termination repeatable?",["Every run at the same stage","Only for one load case","Intermittent","Not tested"]],
+   ["Does the solver output identify the last completed stage?",["Yes","No","Not checked"]],
+   ["Does the issue occur with a smaller or simplified model?",["No – simplified model runs","Yes – still fails","Not tested"]],
+   ["Have files or model settings recently changed?",["Yes","No","Not sure"]]
+  ],
+  rec:[
+   ["Preserve the evidence","Save a copy of the model and retain the complete solver output, error text and any crash report."],
+   ["Identify the last completed operation","Determine whether termination occurs during model preparation, equation assembly, factorisation, iteration, result writing or post-processing."],
+   ["Check resources and file access","Check available memory / disk space, file permissions, network-drive stability and whether another process is locking the files."],
+   ["Isolate the trigger","Run a copy with fewer load cases or a simplified model. Reintroduce features systematically to identify the trigger."],
+   ["Check version and environment","Record Strand7 version/build, operating system and whether the problem is model-specific or installation-specific."]
+  ]
+ },
+ loadtransfer:{
+  title:"Load patch not transferred to beams",
+  intro:"For load transfer from plates / patches to supporting beams, verify the load definition, geometric overlap, connectivity and the load-transfer method. A visually overlapping beam and plate are not necessarily connected or configured to transfer load.",
+  questions:[
+   ["What is the source of the load?",["Plate pressure / surface load","Patch load","Nodal load","Other / not sure"]],
+   ["How are the beams and plates related?",["Shared nodes / mesh connectivity","Geometrically coincident but separate meshes","Connected through links / offsets","Not sure"]],
+   ["Does the load appear on the source plate / patch?",["Yes","No","Not checked"]],
+   ["Are the beam and plate elevations / offsets consistent?",["Yes – checked","No / mismatch suspected","Not checked"]],
+   ["Is the expected load path supported by the model formulation / transfer settings?",["Yes – confirmed","No / uncertain","Not sure"]],
+   ["Have you checked beam reactions / internal forces as well as the display?",["Yes","No"]]
+  ],
+  rec:[
+   ["Confirm the source load is active","Check load case, load group, magnitude, direction, pressure sign, loaded region and whether the source elements are included in the analysis."],
+   ["Check geometric intersection and tributary area","Confirm that the patch / plate region actually covers the intended support area and that beam locations are correct."],
+   ["Check connectivity and transfer mechanism","Determine whether the model uses shared nodes, constraint equations, links or a specific load-transfer feature. Mere visual overlap may not create load transfer."],
+   ["Check offsets and eccentricities","Review plate thickness, beam offsets, local axes and elevation differences that could prevent the intended interaction."],
+   ["Check equilibrium","Compare applied load with total reactions and inspect beam reactions / forces. A display alone is not proof of successful transfer."],
+   ["Use a simple verification model","Create a small model with one plate, one supporting beam and a known load. Confirm the expected load path before changing the main model."]
+  ]
+ },
+ results:{
+  title:"Unexpected or unrealistic results",
+  intro:"Check units, load magnitude and direction, restraints, connectivity, element properties and result interpretation before concluding that the structure is behaving unexpectedly.",
+  questions:[
+   ["What looks incorrect?",["Displacements too large / too small","Unexpected stress concentrations","Unexpected reactions","Beam / plate forces have wrong sign or direction","Deformed shape is implausible","Other"]],
+   ["Is the issue local or global?",["One node / element / small region","One member / component","Whole structure","Not sure"]],
+   ["Have units been independently checked?",["Yes – geometry, material, load and section units","Partly","No"]],
+   ["Do applied loads balance with support reactions?",["Yes, within expected numerical tolerance","No","Not checked"]],
+   ["Have restraints and connectivity been reviewed?",["Yes","No / partly"]],
+   ["Are element axes, offsets and result components understood?",["Yes","No / not applicable"]]
+  ],
+  rec:[
+   ["Verify units and input magnitudes","Check geometry, elastic modulus, density, section dimensions, thickness, load units and any unit conversions."],
+   ["Check load case composition","Confirm active load cases, combinations, factors, directions, signs and whether loads are duplicated or omitted."],
+   ["Check equilibrium","Sum applied loads and compare with support reactions in each global direction. Investigate discrepancies."],
+   ["Inspect deformed shape and restraints","Look for rigid-body movement, local mechanisms, unintended fixed DOFs and unrealistic boundary conditions."],
+   ["Review element properties and local axes","Check material / section assignment, plate thickness, beam orientation, offsets, releases and stress-result conventions."],
+   ["Investigate stress singularities carefully","Point loads, sharp re-entrant corners, rigid constraints and abrupt stiffness changes can produce local peaks. Check mesh sensitivity and stress away from singular locations."]
+  ]
+ },
+ warnings:{
+  title:"Warnings or error messages",
+  intro:"Do not dismiss warnings as harmless without understanding their meaning. Capture the exact text, identify when it occurs and determine whether it affects the model, solution or only result presentation.",
+  questions:[
+   ["Where does the message appear?",["Model validation / pre-processing","When starting the solver","During solution","When opening / viewing results","Export / file operation"]],
+   ["What best describes the message?",["Missing or invalid property","Connectivity / geometry warning","Unrestrained DOF / singularity","Load or load-case issue","Solver / convergence warning","Other / unclear"]],
+   ["Does the message identify an element, node or load case?",["Yes – exact reference available","Partially","No"]],
+   ["Does the analysis complete?",["Yes","No","Completes but results may be affected"]],
+   ["Is the warning new compared with a previous working model?",["Yes","No","Not sure"]]
+  ],
+  rec:[
+   ["Capture the exact message","Copy the complete text, including element / node IDs, load case and solver stage. Avoid paraphrasing technical error messages."],
+   ["Locate the referenced entity","Use the reported IDs to inspect the node, element, property or load case in the model."],
+   ["Classify the consequence","Determine whether the message prevents solving, affects a particular component / load case, or is informational."],
+   ["Check recent model changes","Review recent edits to mesh, properties, restraints, releases, loads, solver controls and file versions."],
+   ["Verify after correction","Rerun validation and analysis. Confirm the warning is resolved and that results remain physically plausible."]
+  ]
+ }
+};
+
+const issueSelect=document.getElementById('issueSelect'), issueButtons=document.getElementById('issueButtons');
+const questionsEl=document.getElementById('questions'), recommendationsEl=document.getElementById('recommendations');
+let current='nonconvergence', answers={};
+const names={nonconvergence:'Analysis fails to converge',singularity:'Singularity / zero pivot / unstable model',termination:'Analysis terminates unexpectedly',loadtransfer:'Load patch not transferred to beams',results:'Unexpected or unrealistic results',warnings:'Warnings or error messages'};
+function render(){
+ const data=issues[current]; document.getElementById('issueTitle').textContent=data.title;
+ document.getElementById('issueIntro').textContent=data.intro;
+ issueSelect.value=current;
+ issueButtons.innerHTML='';
+ Object.entries(names).forEach(([key,name])=>{const b=document.createElement('button');b.className='issue-btn'+(key===current?' active':'');b.textContent=name;b.onclick=()=>setIssue(key);issueButtons.appendChild(b)});
+ questionsEl.innerHTML='';
+ data.questions.forEach((q,i)=>{
+  const wrap=document.createElement('div');wrap.className='question';
+  const p=document.createElement('p');p.textContent=(i+1)+'. '+q[0];wrap.appendChild(p);
+  const choices=document.createElement('div');choices.className='choices';
+  q[1].forEach((opt,j)=>{const lab=document.createElement('label');lab.className='choice';const radio=document.createElement('input');radio.type='radio';radio.name='q'+i;radio.value=opt;radio.checked=answers[current]?.[i]===opt;radio.onchange=()=>{answers[current]??={};answers[current][i]=opt;updateProgress()};lab.append(radio,document.createTextNode(opt));choices.appendChild(lab)});
+  wrap.appendChild(choices);questionsEl.appendChild(wrap);
+ });
+ recommendationsEl.innerHTML='';
+ data.rec.forEach((r,i)=>{const d=document.createElement('div');d.className='guidance';const s=document.createElement('strong');s.textContent=(i+1)+'. '+r[0];const p=document.createElement('div');p.textContent=r[1];d.append(s,p);recommendationsEl.appendChild(d)});
+ updateProgress();
+}
+function setIssue(key){current=key;render()}
+function updateProgress(){const total=issues[current].questions.length;const count=Object.keys(answers[current]||{}).length;document.getElementById('progressText').textContent=count+' / '+total+' answered';document.getElementById('progressBar').style.width=(count/total*100)+'%'}
+issueSelect.addEventListener('change',e=>setIssue(e.target.value));
+document.getElementById('copyBtn').onclick=async()=>{
+ const lines=['STRAND7 TROUBLESHOOTING RECORD','Issue: '+issues[current].title,'','DIAGNOSTIC ANSWERS'];
+ issues[current].questions.forEach((q,i)=>lines.push((i+1)+'. '+q[0]+'\n   '+(answers[current]?.[i]||'Not answered')));
+ lines.push('','MODEL / PROJECT: '+document.getElementById('modelName').value,'ANALYSIS / LOAD CASE: '+document.getElementById('analysisType').value,'','OBSERVATIONS:\n'+document.getElementById('observations').value,'','CHECKS AND CHANGES:\n'+document.getElementById('changes').value,'','NEXT ACTION:\n'+document.getElementById('nextSteps').value);
+ try{await navigator.clipboard.writeText(lines.join('\n'));document.getElementById('copyStatus').textContent='Investigation record copied to clipboard.'}
+ catch(e){document.getElementById('copyStatus').textContent='Clipboard access was blocked. Use Print / save as PDF, or select and copy the page text.'}
+};
+document.getElementById('printBtn').onclick=()=>window.print();
+document.getElementById('resetBtn').onclick=()=>{if(confirm('Clear diagnostic answers and investigation notes?')){answers[current]={};['modelName','analysisType','observations','changes','nextSteps'].forEach(id=>document.getElementById(id).value='');render();document.getElementById('copyStatus').textContent='Current issue answers and notes cleared.'}};
+render();
+</script>
+</body>
+</html>
